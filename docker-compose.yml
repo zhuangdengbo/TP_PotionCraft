@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # 后端API服务
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    ports:
+      - "8081:80"
+    environment:
+      - FLASK_ENV=production
+    networks:
+      - potioncraft-network
+    restart: unless-stopped
+
+  # 前端服务
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    networks:
+      - potioncraft-network
+    restart: unless-stopped
+
+networks:
+  potioncraft-network:
+    driver: bridge

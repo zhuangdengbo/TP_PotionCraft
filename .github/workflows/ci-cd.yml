@@ -1,0 +1,65 @@
+name: CI/CD Pipeline
+
+# 在push事件时触发
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  # 构建和测试作业
+  build-and-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout代码
+      uses: actions/checkout@v4
+      
+    - name: 设置Docker Buildx
+      uses: docker/setup-buildx-action@v3
+      
+    - name: 构建后端镜像
+      run: |
+        cd api
+        docker build -t potioncraft-api:latest .
+        
+    - name: 构建前端镜像
+      run: |
+        cd frontend
+        docker build -t potioncraft-frontend:latest .
+        
+    - name: 运行Docker Compose测试
+      run: |
+        docker-compose up -d
+        sleep 30
+        
+    - name: 测试API端点
+      run: |
+        curl -f http://localhost:8081/potions || exit 1
+        
+    - name: 测试前端
+      run: |
+        curl -f http://localhost:8080 || exit 1
+        
+    - name: 清理
+      if: always()
+      run: |
+        docker-compose down
+        docker system prune -f
+
+  # 部署作业（仅在main分支push时执行）
+  deploy:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    
+    steps:
+    - name: Checkout代码
+      uses: actions/checkout@v4
+      
+    - name: 部署到生产环境
+      run: |
+        echo "部署到生产环境..."
+        # 这里可以添加实际的部署逻辑
+        # 例如：推送到Docker Registry，部署到Kubernetes等

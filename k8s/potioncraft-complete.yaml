@@ -1,0 +1,154 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: potioncraft
+---
+# 包含所有PotionCraft资源的完整manifest
+# 使用方法: kubectl apply -f potioncraft-complete.yaml
+
+# API Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: potioncraft-api
+  namespace: potioncraft
+  labels:
+    app: potioncraft-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: potioncraft-api
+  template:
+    metadata:
+      labels:
+        app: potioncraft-api
+    spec:
+      containers:
+      - name: api
+        image: potioncraft-api:latest
+        ports:
+        - containerPort: 80
+        env:
+        - name: FLASK_ENV
+          value: "production"
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /potions
+            port: 80
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /potions
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+# API Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: potioncraft-api-service
+  namespace: potioncraft
+spec:
+  selector:
+    app: potioncraft-api
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+  type: ClusterIP
+---
+# Frontend Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: potioncraft-frontend
+  namespace: potioncraft
+  labels:
+    app: potioncraft-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: potioncraft-frontend
+  template:
+    metadata:
+      labels:
+        app: potioncraft-frontend
+    spec:
+      containers:
+      - name: frontend
+        image: potioncraft-frontend:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "128Mi"
+            cpu: "100m"
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+# Frontend Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: potioncraft-frontend-service
+  namespace: potioncraft
+spec:
+  selector:
+    app: potioncraft-frontend
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
+  type: ClusterIP
+---
+# Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: potioncraft-ingress
+  namespace: potioncraft
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+  - host: potioncraft.local
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: potioncraft-api-service
+            port:
+              number: 80
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: potioncraft-frontend-service
+            port:
+              number: 80
